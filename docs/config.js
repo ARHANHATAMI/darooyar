@@ -1,1 +1,1 @@
-window.CONFIG={WORKER_URL:'https://pill-reminder.YOURNAME.workers.dev',VAPID_PUBLIC:'PUT_PUBLIC_KEY_HERE'};
+window.CONFIG={WORKER_URL:'https://pill-reminder.arhanhatmi.workers.dev',VAPID_PUBLIC:'BOSZOif9WLJU-k9tarwRbwEkBBtsL0mvnAGRZ_m1FiA1WVOjW_jYuG4a_m1cNZbhs8gsXEna7NUtDY8gl10Bn1c'};

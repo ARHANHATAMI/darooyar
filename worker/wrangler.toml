@@ -6,9 +6,9 @@ compatibility_flags = ["nodejs_compat"]
 crons = ["* * * * *"]
 [vars]
 ORIGIN = "https://arhanhatami.github.io"
-VAPID_PUBLIC = "PUT_PUBLIC_KEY_HERE"
-VAPID_SUBJECT = "mailto:you@example.com"
+VAPID_PUBLIC = "BOSZOif9WLJU-k9tarwRbwEkBBtsL0mvnAGRZ_m1FiA1WVOjW_jYuG4a_m1cNZbhs8gsXEna7NUtDY8gl10Bn1c"
+VAPID_SUBJECT = "https://github.com/ARHANHATAMI/darooyar"
 [[d1_databases]]
 binding = "DB"
 database_name = "pills"
-database_id = "PUT_DATABASE_ID_HERE"
+database_id = "81d755f6-c706-425a-9e03-1e02b5425abe"
