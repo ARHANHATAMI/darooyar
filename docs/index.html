@@ -1,0 +1,73 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>یادآور دارو</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0F6E63">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#F4F7F6;color:#14201D;font-family:Vazirmatn,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 16px) 16px 100px}
+h1{font-size:22px;margin:0}small{color:#52615D}.card{background:#fff;border-radius:16px;padding:14px;margin:10px 0;display:flex;gap:10px;align-items:center}.card div{flex:1}
+button{font:inherit;font-weight:700;min-height:44px;border:0;border-radius:12px;padding:0 14px;background:#E3EEEC;color:#0A4F47}button.on{background:#0F6E63;color:#fff}
+input,select{font:inherit;width:100%;min-height:46px;border:1px solid #C5D3CF;border-radius:12px;padding:0 12px;background:#fff;color:inherit}label{display:block;margin:10px 0}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cal{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;background:#fff;border-radius:16px;padding:10px;line-height:40px}.cal .on{background:#0F6E63;color:#fff;border-radius:10px}
+.days{display:flex;gap:4px}.days button{flex:1;padding:0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:6px;background:#fff;padding:8px 8px calc(env(safe-area-inset-bottom) + 8px)}nav button{flex:1}
+</style></head><body><main id="app"></main><nav id="nav"></nav>
+<script src="config.js"></script><script>
+const $=s=>document.querySelector(s),Z='Asia/Tehran',DAY=864e5;
+const load=(k,d)=>{try{return JSON.parse(localStorage[k])??d}catch{return d}},save=(k,v)=>localStorage[k]=JSON.stringify(v);
+let meds=load('meds',[]),taken=load('taken',{}),tab=0,edit=null,status='';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
+const fa=(o,d=new Date)=>new Intl.DateTimeFormat('fa-IR-u-ca-persian',{timeZone:Z,...o}).format(d);
+const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:Z}).format(new Date);
+const WD=['ی','د','س','چ','پ','ج','ش'],ORDER=[6,0,1,2,3,4,5];
+async function sync(){
+  const reg=await navigator.serviceWorker?.ready,sub=await reg?.pushManager?.getSubscription();
+  if(!sub)return;
+  try{const r=await fetch(CONFIG.WORKER_URL+'/sync',{method:'POST',body:JSON.stringify({sub,meds,taken})});if(!r.ok)throw 0;status='اعلان‌ها با سرور هماهنگ است.'}
+  catch{status='هماهنگی با سرور انجام نشد. اینترنت را بررسی و اپ را دوباره باز کنید.'}
+  render();
+}
+function persist(){save('meds',meds);save('taken',taken);render();sync()}
+async function enable(){
+  if(!('PushManager' in window)){status='اول اپ را از Safari به صفحه‌ی اصلی اضافه کنید و از آیکون آن باز کنید.';return render()}
+  if(await Notification.requestPermission()!=='granted'){status='اجازه‌ی اعلان داده نشد. از تنظیمات آیفون فعالش کنید.';return render()}
+  try{const reg=await navigator.serviceWorker.ready;
+    await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:CONFIG.VAPID_PUBLIC});await sync()}
+  catch(e){status='فعال‌سازی نشد: '+e.message;render()}
+}
+async function test(){
+  const sub=await (await navigator.serviceWorker.ready).pushManager?.getSubscription();
+  if(!sub){status='اول اعلان‌ها را فعال کنید.';return render()}
+  try{const r=await fetch(CONFIG.WORKER_URL+'/test',{method:'POST',body:JSON.stringify({sub})});status=r.ok?'اعلان آزمایشی فرستاده شد.':'سرور خطا داد: '+r.status}catch{status='سرور در دسترس نیست.'}
+  render();
+}
+function take(id,t){const k=today()+'|'+id+'|'+t,m=meds.find(x=>x.id===id);if(taken[k])return;taken[k]=1;if(m.stock>0)m.stock--;
+  for(const x in taken)if(Date.parse(x.slice(0,10))<Date.now()-7*DAY)delete taken[x];persist()}
+function delMed(id){if(confirm('این دارو حذف شود؟')){meds=meds.filter(m=>m.id!==id);persist()}}
+function editMed(id){edit=id;tab=2;draw()}
+function saveMed(e){e.preventDefault();const f=e.target,times=[...f.querySelectorAll('[type=time]')].map(i=>i.value).filter(Boolean),days=[...f.querySelectorAll('[data-d].on')].map(b=>+b.dataset.d);
+  if(!times.length||!days.length)return alert('حداقل یک ساعت و یک روز انتخاب کنید.');
+  const m={id:edit||Date.now().toString(36),name:f.name_.value.trim(),dose:f.dose.value,stock:f.stock.value===''?null:+f.stock.value,times:[...new Set(times)].sort(),days,pre:+f.pre.value};
+  meds=meds.filter(x=>x.id!==m.id).concat(m);edit=null;tab=0;persist()}
+function home(){
+  const wd=new Date(today()+'T12:00Z').getUTCDay(),list=meds.filter(m=>m.days.includes(wd)).flatMap(m=>m.times.map(t=>({m,t}))).sort((a,b)=>a.t.localeCompare(b.t));
+  return `<h1>داروهای امروز</h1><small id="clock"></small>`+(list.map(({m,t})=>{const d=taken[today()+'|'+m.id+'|'+t];return `<div class="card"><div><b>${esc(m.name)}</b><br><small>${t}، ${esc(m.dose)}</small></div><button class="${d?'':'on'}" onclick="take('${m.id}','${t}')">${d?'✓ خورده شد':'خوردم'}</button></div>`}).join('')||'<p>برای امروز دارویی ندارید. از «افزودن» شروع کنید.</p>')+
+  `<div class="g"><button class="on" onclick="enable()">فعال‌کردن اعلان‌ها</button><button onclick="test()">اعلان آزمایشی</button></div><p><small>${esc(status)}</small></p>`}
+function list(){return '<h1>داروهای من</h1>'+(meds.map(m=>`<div class="card"><div><b>${esc(m.name)}</b><br><small>${m.times.join('، ')}${m.stock===null?'':' | موجودی: '+m.stock}</small>${m.stock!==null&&m.stock<=5?'<br><small style="color:#8A5300">رو به اتمام است</small>':''}</div><button onclick="editMed('${m.id}')">ویرایش</button><button onclick="delMed('${m.id}')">حذف</button></div>`).join('')||'<p>هنوز دارویی ثبت نشده.</p>')}
+function add(){const m=meds.find(x=>x.id===edit)||{name:'',dose:'۱ قرص',stock:null,times:[],days:ORDER,pre:10};
+  return `<h1>${edit?'ویرایش دارو':'افزودن دارو'}</h1><form onsubmit="saveMed(event)"><label>نام دارو<input name="name_" required maxlength="60" value="${esc(m.name)}"></label>
+  <div class="g"><label>مقدار هر نوبت<input name="dose" maxlength="40" value="${esc(m.dose)}"></label><label>موجودی<input name="stock" type="number" min="0" value="${m.stock??''}"></label></div>
+  <label>ساعت‌ها (تا ۴ نوبت، به وقت ایران)</label><div class="g">${[0,1,2,3].map(i=>`<input type="time" value="${m.times[i]||''}">`).join('')}</div>
+  <label>روزها</label><div class="days">${ORDER.map(d=>`<button type="button" data-d="${d}" class="${m.days.includes(d)?'on':''}" onclick="this.classList.toggle('on')">${WD[d]}</button>`).join('')}</div>
+  <label>هشدار قبل از نوبت<select name="pre">${[[0,'خاموش'],[5,'۵ دقیقه'],[10,'۱۰ دقیقه'],[15,'۱۵ دقیقه'],[30,'۳۰ دقیقه']].map(([v,t])=>`<option value="${v}" ${v===m.pre?'selected':''}>${t}</option>`).join('')}</select></label>
+  <button class="on" style="width:100%">ذخیره‌ی دارو</button></form>`}
+function cal(){const noon=Date.parse(today()+'T12:00Z'),num=t=>+new Intl.DateTimeFormat('en-US-u-ca-persian',{timeZone:Z,day:'numeric'}).formatToParts(t).find(p=>p.type==='day').value;
+  const n0=num(noon),first=noon-(n0-1)*DAY;let c=ORDER.map(d=>`<small>${WD[d]}</small>`).join('')+'<span></span>'.repeat((new Date(first).getUTCDay()+1)%7);
+  for(let i=0;i<31&&num(first+i*DAY)===i+1;i++)c+=`<span class="${i+1===n0?'on':''}">${(i+1).toLocaleString('fa-IR')}</span>`;
+  return `<h1>${fa({month:'long',year:'numeric'})}</h1><small id="clock"></small><div class="cal">${c}</div>`}
+function tick(){const e=$('#clock');if(e)e.textContent=fa({weekday:'long',day:'numeric',month:'long'})+'، ساعت '+fa({hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})}
+function render(){if(tab===2&&$('form'))return;draw()}
+function draw(){$('#app').innerHTML=[home,list,add,cal][tab]();$('#nav').innerHTML=['امروز','داروها','افزودن','تقویم'].map((t,i)=>`<button class="${i===tab?'on':''}" onclick="go(${i})">${t}</button>`).join('');tick()}
+function go(i){tab=i;edit=null;draw()}
+
+navigator.serviceWorker?.register('sw.js');draw();sync();setInterval(tick,1000);
+let day=today();document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(day!==today()){day=today()}render();sync()}});
+</script></body></html>

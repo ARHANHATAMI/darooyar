@@ -1,0 +1,14 @@
+name = "pill-reminder"
+main = "index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+[triggers]
+crons = ["* * * * *"]
+[vars]
+ORIGIN = "https://arhanhatami.github.io"
+VAPID_PUBLIC = "PUT_PUBLIC_KEY_HERE"
+VAPID_SUBJECT = "mailto:you@example.com"
+[[d1_databases]]
+binding = "DB"
+database_name = "pills"
+database_id = "PUT_DATABASE_ID_HERE"
